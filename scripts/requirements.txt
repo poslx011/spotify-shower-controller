@@ -1,0 +1,16 @@
+# ── get_token.py ──────────────────────────────────────────────
+spotipy>=2.23.0
+
+# ── shower_remote_guide.py ────────────────────────────────────
+reportlab>=4.0.0
+Pillow>=10.0.0          # sized_image() uses PIL to get image dimensions
+
+# ── breadboard_diagram.py ─────────────────────────────────────
+cairosvg>=2.7.0         # SVG → PNG rasteriser (also requires system cairo lib)
+# Pillow already listed above
+
+# ── System dependency (macOS / Homebrew) ──────────────────────
+# cairosvg needs the cairo C library. Install once with:
+#   brew install cairo
+# The script sets DYLD_LIBRARY_PATH=/opt/homebrew/lib automatically.
+# Linux: sudo apt install libcairo2

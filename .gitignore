@@ -1,0 +1,29 @@
+# ---- Secrets (never commit credentials) ----
+spotify-controller/secrets.h
+.spotify-creds.txt
+.spotify-token-cache
+.refresh_token
+.auth_url
+.env
+
+# ---- Build artifacts ----
+spotify-controller/build/
+*.bin
+*.elf
+*.hex
+*.map
+
+# Unit-test binary (see test/Makefile)
+test/test_core
+
+# ---- macOS / editor noise ----
+.DS_Store
+.theia/
+.vscode/
+.idea/
+
+# ---- Python (build scripts) ----
+__pycache__/
+*.pyc
+venv/
+.venv/
