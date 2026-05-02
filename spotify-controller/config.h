@@ -17,10 +17,19 @@
 // Wire: BAT+ -> 100K -> GPIO33 -> 100K -> GND
 #define PIN_BATT       33
 #define BATT_FULL_V    4.2f
-#define BATT_EMPTY_V   3.0f
-#define BATT_LOW_V     3.3f
-#define BATT_CRIT_V    3.0f
+// EMPTY/CRIT raised from 3.0V to 3.2V to give a buffer above the LiPo
+// protection IC (DW01) cutoff at ~2.4-2.5V. Hitting BMS cutoff trips the
+// protection MOSFET; recovering from a tripped BMS sometimes requires
+// disconnecting the battery and direct-charging it, which is annoying.
+// 3.2V leaves enough margin even with voltage sag under WiFi TX load.
+#define BATT_EMPTY_V   3.2f   // displayed 0% point
+#define BATT_LOW_V     3.5f   // raised from 3.3f -> warn earlier
+#define BATT_CRIT_V    3.2f   // raised from 3.0f -> sleep before BMS trip
 #define BATT_CHECK_MS  30000UL
+// When the smoothed voltage is below BATT_LOW_V (and the device is on
+// battery), drop the idle-sleep timeout from SLEEP_TIMEOUT_MS down to this
+// shorter value so a low battery doesn't sit idle burning power for 5 min.
+#define BATT_LOW_SLEEP_TIMEOUT_MS  60000UL  // 1 min idle when battery low
 // Anything under this is interpreted as "no battery - USB only".
 // A real LiPo + BMS never reads below ~2.8 V; the BMS cuts off first.
 // So <2.5 V = disconnected / BMS-tripped / loose - do NOT force-sleep.
@@ -114,3 +123,4 @@
 // WiFi/Spotify config at http://192.168.4.1
 #define CONFIG_PORTAL_HOLD_MS 5000UL
 #define CONFIG_AP_SSID        "shower-music-setup"
+

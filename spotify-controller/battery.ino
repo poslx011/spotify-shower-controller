@@ -17,13 +17,18 @@ int batteryPercent(float volts) {
 }
 
 void readBattery() {
-    // Average N readings to smooth ADC noise (ESP32 ADC is noisy during WiFi TX)
-    long sum = 0;
+    // Average N readings to smooth ADC noise (ESP32 ADC is noisy during WiFi TX).
+    // analogReadMilliVolts() applies the per-chip eFuse calibration curve, so it
+    // accounts for ESP32's known non-linearity AND the actual reference voltage
+    // (which varies ±10% chip-to-chip). The naive (raw/4095*3.3) formula assumed
+    // a linear ADC with exactly 3.3V full scale -- both wrong, with errors of
+    // 5-10% at the extremes. Confirmed against multimeter: this matches reality.
+    long sum_mv = 0;
     for (int i = 0; i < BATT_SAMPLES; i++) {
-        sum += analogRead(PIN_BATT);
+        sum_mv += analogReadMilliVolts(PIN_BATT);
         delay(2);
     }
-    float reading = (sum / (float)BATT_SAMPLES) / 4095.0f * 3.3f * 2.0f;  // *2 for divider
+    float reading = (sum_mv / (float)BATT_SAMPLES) / 1000.0f * 2.0f;  // mV→V, *2 for divider
 
     // Low-pass: new * alpha + old * (1 - alpha)
     if (batteryV > 0.5f) {

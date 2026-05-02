@@ -359,7 +359,8 @@ void redraw() {
 void dimDisplay() {
     if (displayDimmed) return;
     LOGI("DIM", "Display off");
-    tft.writecommand(0x28);     // ILI9341: Display OFF
+    tft.writecommand(0x28);     // ILI9341: Display OFF (blanks panel)
+    tft.writecommand(0x10);     // ILI9341: Sleep IN (~5uA panel, vs ~30-60mA active)
     digitalWrite(PIN_BL, LOW);  // Backlight off
     displayDimmed = true;
 }

@@ -57,12 +57,24 @@ int           currentVolume    = -1;
 uint8_t*      artBuf           = nullptr;   // allocated in setup()
 uint32_t      artBufLen        = 0;
 
-float         batteryV         = 4.2f;
-int           batteryPct       = 100;
+// IMPORTANT: batteryV starts at 0.0f (not 4.2f) so battery.ino's
+// "if (batteryV > 0.5f)" smoothing check fails on first read and we use
+// the raw ADC value instead of smoothing against a fake full-battery seed.
+// If we initialize to 4.2f, every cold boot anchors the displayed % near
+// 100 and takes ~15 minutes of awake-time to converge to truth. Bug
+// previously caused the icon to show 70-80% while the cell was actually
+// at BMS-trip level.
+float         batteryV         = 0.0f;
+int           batteryPct       = -1;     // -1 = unknown until first read
 unsigned long lastBattCheck    = 0;
 bool          battLowWarned    = false;
 bool          onUSBPower       = false;
 int           battCritStreak   = 0;
+
+// RTC slow memory: preserved across deep-sleep wakes, lost on power cut.
+// Saved in enterDeepSleep(), restored in setup() before the first read.
+RTC_DATA_ATTR float rtcBatteryV   = 0.0f;
+RTC_DATA_ATTR int   rtcBatteryPct = -1;
 
 unsigned long lastPoll         = 0;
 unsigned long lastActivity     = 0;
@@ -195,6 +207,11 @@ void setup() {
     LOGI("WIFI", "Connected in " + String(millis() - wifiStart) + " ms");
     LOGI("WIFI", "IP: " + WiFi.localIP().toString());
 
+    // Enable WiFi modem sleep: radio drops to a lower-power state between
+    // beacon intervals. Saves ~30-50 mA average without affecting our 8s
+    // poll cadence -- the radio wakes for outgoing packets transparently.
+    WiFi.setSleep(true);
+
     // NTP time sync - fires in the background; logger falls back to uptime
     // until the first sync completes (usually < 1 s on a good connection).
     configTime(0, 0, NTP_SERVER1, NTP_SERVER2);
@@ -229,6 +246,16 @@ void setup() {
 #endif
     esp_task_wdt_add(xTaskGetCurrentTaskHandle());  // register loop task
     LOGI("WDT", "Watchdog armed (" + String(WATCHDOG_TIMEOUT_S) + "s)");
+
+    // Restore battery state from before deep sleep so the icon doesn't
+    // briefly flash "??" or jump after the first reading. Only valid after
+    // a wake-from-sleep (RTC memory is wiped on power cycle / brownout).
+    if (rtcBatteryV > 0.5f) {
+        batteryV   = rtcBatteryV;
+        batteryPct = rtcBatteryPct;
+        LOGI("BATT", "Restored from RTC: " + String(batteryV, 2) +
+                     "V (" + String(batteryPct) + "%)");
+    }
 
     // Initial snapshot
     readBattery();
@@ -332,8 +359,16 @@ void loop() {
         wakeDisplay();
     }
 
-    // Inactivity sleep - skip on USB power (only sleep on battery)
-    if (!onUSBPower && !isPlaying && millis() - lastActivity > SLEEP_TIMEOUT_MS) {
-        enterDeepSleep();
+    // Inactivity sleep - skip on USB power (only sleep on battery).
+    // When battery is low, drop the timeout from 5 min to 1 min so we
+    // don't sit idle burning power while close to BMS cutoff.
+    if (!onUSBPower && !isPlaying) {
+        unsigned long sleepTimeout = SLEEP_TIMEOUT_MS;
+        if (batteryV > 0.5f && batteryV < BATT_LOW_V) {
+            sleepTimeout = BATT_LOW_SLEEP_TIMEOUT_MS;
+        }
+        if (millis() - lastActivity > sleepTimeout) {
+            enterDeepSleep();
+        }
     }
 }

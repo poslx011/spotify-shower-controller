@@ -8,6 +8,14 @@
 #include "logger.h"
 
 void enterDeepSleep() {
+    // Stash the smoothed battery state in RTC memory so that on wake we
+    // can restore it instead of starting from a fake-full sentinel.
+    // Only do this if we have a real reading (skip the cold-boot zero).
+    if (batteryV > 0.5f) {
+        rtcBatteryV   = batteryV;
+        rtcBatteryPct = batteryPct;
+    }
+
     tft.fillScreen(TFT_BLACK);
     tft.setTextColor(0x4208, TFT_BLACK);
     tft.setTextSize(1);
